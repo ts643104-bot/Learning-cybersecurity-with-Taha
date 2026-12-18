@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="16" fill="#07131f"/>
+  <path d="M32 7 52 15v16c0 13-8 21-20 27C20 52 12 44 12 31V15L32 7Z" fill="#102c3b" stroke="#5ae6bb" stroke-width="3"/>
+  <text x="32" y="41" fill="#eaf7f4" font-family="Arial,sans-serif" font-size="29" font-weight="700" text-anchor="middle">ط</text>
+</svg>

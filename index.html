@@ -4,15 +4,26 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#07131f">
-  <meta name="description" content="تعليم الأمن السيبراني مع طه سلطان: اتعلم الأمن السيبراني ولينكس بالمصري، بخطوات عملية ومختبرات آمنة.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="canonical" href="https://cybersecurity-seven-black.vercel.app/">
+  <meta name="description" content="منهج هندسي متكامل لتعلم الأمن السيبراني للمبتدئين بالمصري: من الكمبيوتر ولينكس والشبكات لحد أمن الويب والاستجابة للحوادث.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://cybersecurity-seven-black.vercel.app/">
   <meta property="og:title" content="تعليم الأمن السيبراني مع طه">
-  <meta property="og:description" content="موقع تعليمي تفاعلي بالمصري لتعلّم الأمن السيبراني ولينكس بأمان.">
+  <meta property="og:description" content="٨ مراحل تعليمية بالمصري مع دروس عملية ومحاكاة آمنة، من الأساسيات للمشاريع النهائية.">
+  <meta property="og:image" content="https://cybersecurity-seven-black.vercel.app/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="تعليم الأمن السيبراني مع طه - منهج عملي للمبتدئين">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="تعليم الأمن السيبراني مع طه">
+  <meta name="twitter:description" content="٨ مراحل عملية لتعلم الأمن السيبراني للمبتدئين بالمصري.">
+  <meta name="twitter:image" content="https://cybersecurity-seven-black.vercel.app/og-image.png">
   <title>تعليم الأمن السيبراني مع طه | المهندس طه سلطان</title>
   <link rel="stylesheet" href="styles.css">
-  <script src="app.js" defer></script>
 </head>
 <body>
-  <a class="skip-link" href="#main">انط للمحتوى</a>
+  <a class="skip-link" href="#main">انتقل للمحتوى</a>
   <header class="site-header">
     <a class="brand" href="#" data-view-link="home" aria-label="تعليم الأمن السيبراني مع طه، الرئيسية">
       <span class="brand-mark" aria-hidden="true">ط</span>
@@ -21,6 +32,7 @@
     <nav class="main-nav" aria-label="التنقل الرئيسي">
       <button class="nav-link active" data-view="home">الرئيسية</button>
       <button class="nav-link" data-view="paths">مسارات التعلّم</button>
+      <a class="nav-link academy-nav-link" href="/courses">CyberForge Academy</a>
       <button class="nav-link" data-view="labs">جرّب بنفسك</button>
       <button class="nav-link" data-view="tools">الأدوات والبرمجة</button>
       <button class="nav-link" data-view="incident">لو حصل اختراق</button>
@@ -36,9 +48,17 @@
     <div id="app"></div>
   </main>
   <footer class="site-footer">
-    <span>تعليم الأمن السيبراني مع طه — المهندس طه سلطان.</span>
-    <span>التدريبات هنا محاكاة، ومفيش اتصال بأنظمة حقيقية.</span>
+    <div class="footer-brand">
+      <strong>تعليم الأمن السيبراني مع طه — المهندس طه سلطان.</strong>
+      <span>التدريبات هنا محاكاة، ومفيش اتصال بأنظمة حقيقية.</span>
+    </div>
+    <aside class="footer-ethics" aria-label="التزام تعليمي وأخلاقي">
+      <strong>التزام تعليمي وأخلاقي</strong>
+      <p>المحتوى للتعليم والدفاع ومش إذن لاختبار أي جهاز أو حساب. استأذن كتابةً، التزم بالنطاق، حافظ على الأدلة، واستخدم المعرفة للخير. مخالفة القانون ممكن تعرّضك للمساءلة وعقوبات تصل للحبس حسب قانون بلدك.</p>
+    </aside>
   </footer>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="academy-root"></div>
+  <script type="module" src="/src/main.jsx"></script>
 </body>
 </html>

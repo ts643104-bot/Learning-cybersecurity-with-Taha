@@ -1,0 +1,260 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && request.auth.token.email == 'ts643104@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function hasAcceptedTerms() {
+      return signedIn()
+        && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid)/consents/site-terms-v3)
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)/consents/site-terms-v3).data.accepted == true
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)/consents/site-terms-v3).data.termsAccepted == true
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)/consents/site-terms-v3).data.privacyAcknowledged == true
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)/consents/site-terms-v3).data.safetyRulesAccepted == true;
+    }
+
+    function activeStudent() {
+      return hasAcceptedTerms()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('suspended', false) == false;
+    }
+
+    function validLevel(levelId) {
+      return levelId in ['level_1', 'level_2', 'level_3', 'bundle_2', 'bundle_all'];
+    }
+
+    function validCouponDiscount(code, baseAmount, discountAmount, amount) {
+      return code is string
+        && code.size() >= 3
+        && code.size() <= 24
+        && exists(/databases/$(database)/documents/coupons/$(code))
+        && get(/databases/$(database)/documents/coupons/$(code)).data.code == code
+        && get(/databases/$(database)/documents/coupons/$(code)).data.active == true
+        && (
+          (get(/databases/$(database)/documents/coupons/$(code)).data.type == 'percent'
+            && get(/databases/$(database)/documents/coupons/$(code)).data.value is int
+            && get(/databases/$(database)/documents/coupons/$(code)).data.value >= 1
+            && get(/databases/$(database)/documents/coupons/$(code)).data.value <= 90
+            && discountAmount == math.round(baseAmount * get(/databases/$(database)/documents/coupons/$(code)).data.value / 100))
+          || (get(/databases/$(database)/documents/coupons/$(code)).data.type == 'fixed'
+            && get(/databases/$(database)/documents/coupons/$(code)).data.value is int
+            && get(/databases/$(database)/documents/coupons/$(code)).data.value > 0
+            && get(/databases/$(database)/documents/coupons/$(code)).data.value < baseAmount
+            && discountAmount == get(/databases/$(database)/documents/coupons/$(code)).data.value)
+        )
+        && discountAmount > 0
+        && amount == baseAmount - discountAmount
+        && amount > 0;
+    }
+
+    function validSelection(levelId, selectedLevels) {
+      return selectedLevels is list
+        && selectedLevels.size() >= 1
+        && selectedLevels.size() <= 3
+        && selectedLevels.hasOnly(['level_1', 'level_2', 'level_3'])
+        && (
+          (levelId in ['level_1', 'level_2', 'level_3']
+            && selectedLevels.size() == 1
+            && selectedLevels.hasAll([levelId]))
+          || (levelId == 'bundle_2'
+            && selectedLevels.size() == 2
+            && selectedLevels[0] != selectedLevels[1])
+          || (levelId == 'bundle_all'
+            && selectedLevels.size() == 3
+            && selectedLevels.hasAll(['level_1', 'level_2', 'level_3']))
+        );
+    }
+
+    match /courses/{courseId} {
+      allow read: if isAdmin() || activeStudent();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /lessons/{lessonId} {
+      allow read: if isAdmin() || activeStudent();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /labs/{labId} {
+      allow read: if isAdmin() || activeStudent();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /users/{userId} {
+      allow get: if signedIn() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && request.auth.token.email_verified == true
+        && request.resource.data.keys().hasOnly([
+          'email', 'displayName', 'createdAt', 'lessonProgress', 'labProgress',
+          'activitySeconds', 'visitCount', 'suspended'
+        ])
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() <= 80
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.lessonProgress is map
+        && request.resource.data.labProgress is map
+        && request.resource.data.activitySeconds == 0
+        && request.resource.data.visitCount == 0
+        && request.resource.data.suspended == false;
+
+      allow update: if isAdmin()
+        || (signedIn()
+          && request.auth.uid == userId
+          && resource.data.get('suspended', false) == false
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'displayName', 'lessonProgress', 'labProgress',
+            'activitySeconds', 'visitCount', 'lastActiveAt', 'lastActivePage'
+          ])
+          && request.resource.data.displayName is string
+          && request.resource.data.displayName.size() <= 80
+          && request.resource.data.lessonProgress is map
+          && request.resource.data.labProgress is map
+          && (
+            !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+              'activitySeconds', 'visitCount', 'lastActiveAt', 'lastActivePage'
+            ])
+            || (hasAcceptedTerms()
+              && request.resource.data.lastActiveAt == request.time
+              && request.resource.data.lastActivePage is string
+              && request.resource.data.lastActivePage.size() <= 80)
+          )
+          && (
+            !request.resource.data.diff(resource.data).affectedKeys().hasAny(['activitySeconds'])
+            || (request.resource.data.activitySeconds is int
+              && request.resource.data.activitySeconds - resource.data.get('activitySeconds', 0) > 0
+              && request.resource.data.activitySeconds - resource.data.get('activitySeconds', 0) <= 60)
+          )
+          && (
+            !request.resource.data.diff(resource.data).affectedKeys().hasAny(['visitCount'])
+            || (request.resource.data.visitCount is int
+              && request.resource.data.visitCount == resource.data.get('visitCount', 0) + 1)
+          )
+          && (
+            !request.resource.data.diff(resource.data).affectedKeys().hasAny(['lessonProgress', 'labProgress'])
+            || hasAcceptedTerms()
+          ));
+      allow delete: if isAdmin();
+
+      match /consents/{version} {
+        allow get, list: if signedIn() && request.auth.uid == userId;
+        allow create: if signedIn()
+          && request.auth.uid == userId
+          && request.auth.token.email_verified == true
+          && version == 'site-terms-v3'
+          && request.resource.data.keys().hasOnly([
+            'version', 'agreementText', 'accepted', 'termsAccepted',
+            'privacyAcknowledged', 'safetyRulesAccepted', 'acceptedAt'
+          ])
+          && request.resource.data.version == version
+          && request.resource.data.agreementText == 'أوافق على شروط استخدام المنصة وسياسة الخصوصية وقواعد السلامة. أقر إن المحتوى للتعليم والدفاع فقط، وإن التدريبات محاكاة، ومش هختبر أي نظام من غير إذن مكتوب ونطاق واضح، ومش هستخدم المعرفة للإضرار بحد أو لمخالفة القانون. تُستخدم بيانات حسابي لحفظ التقدم وطلبات الاشتراك، وقياس مدة النشاط التقريبية وآخر وقت ومسار استخدام داخل المنصة لتحسين متابعة التعلّم، ومش بنخزن كلمة مرور Google.'
+          && request.resource.data.accepted == true
+          && request.resource.data.termsAccepted == true
+          && request.resource.data.privacyAcknowledged == true
+          && request.resource.data.safetyRulesAccepted == true
+          && request.resource.data.acceptedAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    match /coupons/{couponCode} {
+      allow get: if isAdmin() || (activeStudent() && resource.data.active == true);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly([
+          'code', 'type', 'value', 'active', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.code == couponCode
+        && request.resource.data.code is string
+        && request.resource.data.code.size() >= 3
+        && request.resource.data.code.size() <= 24
+        && request.resource.data.type in ['percent', 'fixed']
+        && request.resource.data.value is int
+        && request.resource.data.value > 0
+        && (request.resource.data.type != 'percent' || request.resource.data.value <= 90)
+        && request.resource.data.active == true
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active', 'updatedAt'])
+        && request.resource.data.code == couponCode
+        && request.resource.data.active is bool
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /payments/{paymentId} {
+      allow get, list: if isAdmin()
+        || (activeStudent() && resource.data.userId == request.auth.uid);
+
+      allow create: if signedIn()
+        && hasAcceptedTerms()
+        && request.resource.data.keys().hasOnly([
+          'userId', 'userEmail', 'userName', 'levelId', 'selectedLevels', 'amount',
+          'couponCode', 'baseAmount', 'discountAmount',
+          'senderInfo', 'referenceNote', 'status', 'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'userId', 'userEmail', 'userName', 'levelId', 'selectedLevels', 'amount',
+          'couponCode', 'baseAmount', 'discountAmount',
+          'senderInfo', 'referenceNote', 'status', 'createdAt'
+        ])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.userEmail == request.auth.token.email
+        && request.resource.data.userName is string
+        && request.resource.data.userName.size() <= 80
+        && validLevel(request.resource.data.levelId)
+        && validSelection(request.resource.data.levelId, request.resource.data.selectedLevels)
+        && request.resource.data.amount is number
+        && request.resource.data.amount > 0
+        && request.resource.data.baseAmount is number
+        && request.resource.data.discountAmount is number
+        && request.resource.data.discountAmount >= 0
+        && request.resource.data.senderInfo is string
+        && request.resource.data.senderInfo.size() >= 3
+        && request.resource.data.senderInfo.size() <= 120
+        && request.resource.data.referenceNote is string
+        && request.resource.data.referenceNote.size() <= 120
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.email == request.auth.token.email
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('suspended', false) == false
+        && exists(/databases/$(database)/documents/courses/$(request.resource.data.levelId))
+        && get(/databases/$(database)/documents/courses/$(request.resource.data.levelId)).data.active == true
+        && get(/databases/$(database)/documents/courses/$(request.resource.data.levelId)).data.priceEgp == request.resource.data.baseAmount
+        && (
+          (request.resource.data.couponCode == ''
+            && request.resource.data.discountAmount == 0
+            && request.resource.data.amount == request.resource.data.baseAmount)
+          || validCouponDiscount(
+            request.resource.data.couponCode,
+            request.resource.data.baseAmount,
+            request.resource.data.discountAmount,
+            request.resource.data.amount
+          )
+        );
+
+      allow update: if isAdmin()
+        && resource.data.status == 'pending'
+        && request.resource.data.status in ['approved', 'rejected']
+        && request.resource.data.reviewedBy == request.auth.token.email
+        && request.resource.data.reviewedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'reviewedAt', 'reviewedBy'
+        ]);
+      allow delete: if isAdmin();
+    }
+  }
+}
